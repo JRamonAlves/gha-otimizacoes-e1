@@ -1,0 +1,11 @@
+name: E1 timeout 10 min
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+    with:
+      travar: true
+      timeout: 10

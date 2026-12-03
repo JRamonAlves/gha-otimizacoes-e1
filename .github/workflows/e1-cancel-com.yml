@@ -1,0 +1,12 @@
+name: E1 com cancel-in-progress
+
+on:
+  workflow_dispatch:
+concurrency:
+  group: e1-cancel-com-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+

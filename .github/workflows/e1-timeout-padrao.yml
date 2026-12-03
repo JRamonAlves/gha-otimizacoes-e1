@@ -1,0 +1,10 @@
+name: E1 timeout padrao
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+    with:
+      travar: true

@@ -1,0 +1,89 @@
+# Pipeline de CI/CD da API (teste, imagem Docker, implantação com Helm em kind, teste de fumaça).
+# Chamado pelos workflows e1-*.yml; cada um liga ou desliga uma otimização pelas entradas.
+name: pipeline
+
+on:
+  workflow_call:
+    inputs:
+      cache:
+        description: cache de dependências pip e de camadas Docker
+        type: boolean
+        default: false
+      fail_fast:
+        type: boolean
+        default: true
+      falhar_em:
+        description: versão do Python em que um teste falha de propósito ("" = nenhuma)
+        type: string
+        default: ""
+      timeout:
+        description: timeout-minutes dos jobs (360 é o padrão do GitHub)
+        type: number
+        default: 360
+      travar:
+        description: implanta com a probe na porta errada; a espera pelo pod não termina
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.timeout }}
+    strategy:
+      fail-fast: ${{ inputs.fail_fast }}
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: ${{ inputs.cache && 'pip' || '' }}
+          cache-dependency-path: requirements-dev.txt
+      - name: Instalar dependências
+        run: pip install -r requirements-dev.txt
+      - name: Testes
+        env:
+          FALHAR_EM: ${{ inputs.falhar_em }}
+        run: python -m pytest -x -q
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.timeout }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build da imagem
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: api-cpu-bound:${{ github.sha }}
+          cache-from: ${{ inputs.cache && 'type=gha' || '' }}
+          cache-to: ${{ inputs.cache && 'type=gha,mode=max' || '' }}
+      - name: Cluster kind
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: e1
+      - name: Carregar imagem no cluster
+        run: kind load docker-image api-cpu-bound:${{ github.sha }} --name e1
+      - name: helm upgrade --install
+        run: |
+          helm upgrade --install api ./chart/api-cpu-bound \
+            --set image.tag=${{ github.sha }} \
+            --set probePort=${{ inputs.travar && 9999 || 8000 }}
+      - name: Aguardar o pod ficar pronto
+        # Espera sem limite próprio, como em muitos pipelines: o limite é o timeout do job.
+        run: |
+          until [ "$(kubectl get pods -l app=api -o jsonpath='{.items[0].status.containerStatuses[0].ready}')" = "true" ]; do
+            sleep 5
+          done
+      - name: Teste de fumaça
+        run: |
+          kubectl port-forward svc/api 8000:8000 &
+          for i in $(seq 1 30); do
+            curl -sf "http://localhost:8000/primes/count?limit=1000000" && break
+            sleep 1
+          done | tee resposta.json
+          grep -q '"count":78498' resposta.json

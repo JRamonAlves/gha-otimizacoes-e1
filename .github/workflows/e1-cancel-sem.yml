@@ -1,0 +1,9 @@
+name: E1 sem cancel-in-progress
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+

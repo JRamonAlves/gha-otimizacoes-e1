@@ -1,0 +1,6 @@
+apiVersion: v2
+name: api-cpu-bound
+description: API de contagem de primos (atividade 2), usada no experimento E1
+type: application
+version: 0.1.0
+appVersion: "1.0"

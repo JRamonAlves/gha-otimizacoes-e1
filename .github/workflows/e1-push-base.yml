@@ -1,0 +1,10 @@
+name: E1 push base
+
+on:
+  push:
+    branches: [exp-push]
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+

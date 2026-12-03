@@ -1,0 +1,11 @@
+name: E1 fail-fast desligado
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+    with:
+      fail_fast: false
+      falhar_em: "3.12"

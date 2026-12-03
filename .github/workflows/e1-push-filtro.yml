@@ -1,0 +1,11 @@
+name: E1 push com filtro
+
+on:
+  push:
+    branches: [exp-push]
+    paths-ignore: ['**.md', 'docs/**']
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+
